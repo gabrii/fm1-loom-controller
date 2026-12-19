@@ -20,6 +20,7 @@ enum class MiddleView {
     METERS,
     PATTERNS,
     DRUM_SEQ,
+    TRACK_SEQ,
 }
 
 enum class SustainState {
@@ -45,6 +46,12 @@ data class TrackRowUi(
     val meterNormalized: Float,
     val statusText: String,
     val statusKind: TrackStatusKind,
+)
+
+data class AuxTrackButtonUi(
+    val trackId0: Int,
+    val label: String,
+    val isSelected: Boolean,
 )
 
 data class KnobCellUi(
@@ -87,6 +94,7 @@ data class LoomDashboardState(
     val bpmText: String = "120.0",
     val linkDotRgb: Rgb8 = LcpConstants.STATUS_WARN,
     val tracks: List<TrackRowUi> = defaultTracks(),
+    val auxTracks: List<AuxTrackButtonUi> = defaultAuxTracks(),
     val row1Title: String = "FX > Sends",
     val row1Crumb: String = "K1–K4",
     val row2Title: String = "ENV > Envelope",
@@ -114,6 +122,13 @@ data class LoomDashboardState(
                 )
             }
         }
+
+        private fun defaultAuxTracks(): List<AuxTrackButtonUi> = listOf(
+            AuxTrackButtonUi(LcpConstants.AUX_BRAIN, "COND", false),
+            AuxTrackButtonUi(LcpConstants.AUX_PUNCH, "THROW", false),
+            AuxTrackButtonUi(LcpConstants.AUX_WEAVE, "WEAVE", false),
+            AuxTrackButtonUi(LcpConstants.AUX_MOD, "MOD", false),
+        )
 
         private fun defaultKnobs(offset: Int, names: List<String>): List<KnobCellUi> {
             val ink = LcpConstants.FM_THEMES[2].ink[0]

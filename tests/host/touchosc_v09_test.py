@@ -568,7 +568,14 @@ def test_r10_piano_keys_edit_jump_fm1_leds_and_snap_siblings(tosc: TouchOSCSandb
     # Put FM-1 on Steps (Sequencer) on T2
     sess.sync(["tap SEQ"], wait_ms=160, post_host_cmds=["expect page Steps"])
 
-    # Play piano key C4 (60) from APC Keyboard (Connection 3) -> jumps FM-1 to Engine (Edit) & lights FM-1 C4 LED!
+    # Playing piano key C4 (60) while on Steps keeps FM-1 on Steps (enabling external keyboard sequencing)
+    tosc.key_note(60, 100)
+    sess.sync(wait_ms=80, post_host_cmds=["expect page Steps"], forward_midi=True)
+    tosc.key_note(60, 0)
+    sess.sync(wait_ms=60, forward_midi=True)
+
+    # Switch FM-1 to Engine (Edit) -> playing C4 (60) lights FM-1 C4 LED!
+    sess.sync(["tap EDIT"], wait_ms=80, post_host_cmds=["expect page Engine"])
     tosc.key_note(60, 100)
     _, out1 = sess.sync(wait_ms=120, post_host_cmds=["expect page Engine", "leds"], forward_midi=True)
     # Release C4

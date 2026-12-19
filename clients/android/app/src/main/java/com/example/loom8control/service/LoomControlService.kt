@@ -513,6 +513,14 @@ class LoomControlService : Service() {
         }
     }
 
+    fun selectAuxTrack(trackId0: Int) {
+        if (bridgeStopped) return
+        engineHandler.post {
+            engine.selectAuxTrack(trackId0, SystemClock.elapsedRealtime())
+            publishDashboardImmediately()
+        }
+    }
+
     fun setFm1TransportPreference(pref: Fm1TransportPreference) {
         if (bridgeStopped) startOrRestartBridge()
         engineHandler.post {

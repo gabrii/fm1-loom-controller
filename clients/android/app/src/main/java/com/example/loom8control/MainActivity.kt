@@ -134,6 +134,7 @@ class MainActivity : ComponentActivity() {
                         state = dashboard,
                         activeTransport = connection.activeFm1Transport,
                         bridgeStopped = connection.bridgeStopped,
+                        onSelectAuxTrack = { trackId0 -> svc?.selectAuxTrack(trackId0) },
                         onOpenDevices = {
                             showGuide = false
                             activeOverlayTab = ControlCenterTab.DEVICES

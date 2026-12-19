@@ -14,8 +14,8 @@ A fork of [LOOM-8](https://github.com/charlesvestal/fm1-loom) for the **M-VAVE F
 ## What's Added Over Upstream LOOM-8
 
 ### 1. LOOM Control Protocol & Companion App
-- **Full-feature firmware + LCP v1 (`app/controller.h`, `app/controller.c`)**: bidirectional track, pattern, scene, drum-step, parameter, transport, live-meter, playhead, and hardware key-LED sync over both USB MIDI and BLE MIDI — with all upstream features (14 engines, Bluetooth MIDI/audio, 10-channel USB audio, dual-core rendering) kept intact.
-- **Android companion app (`clients/android/`)**: live dashboard matching the FM-1's colors and layout, full Akai APC Key 25 MK2 pad/LED/knob/keyboard bridge, scene & pattern management (including hold-to-clone and delete guards), drum step sequencer, and automatic USB/BLE transport switching.
+- **Full-feature firmware + LCP v1 (`app/controller.h`, `app/controller.c`)**: bidirectional track, pattern, scene, track/drum step sequencer, parameter, transport, live-meter, playhead, record-settings hold, and hardware key-LED sync over both USB MIDI and BLE MIDI — with all upstream features (14 engines, Bluetooth MIDI/audio, 10-channel USB audio, dual-core rendering) kept intact.
+- **Android companion app (`clients/android/`)**: live dashboard matching the FM-1's colors and layout, full Akai APC Key 25 MK2 pad/LED/knob/keyboard bridge (Scenes, Patterns with hold-to-clone & 3s delete guards, 16-step Track & Drum sequencers with step-length bars & held-step knobs, hold-Record settings, Shift tap view cycling, and live meters), an interactive animated Visual Guide, and automatic USB/BLE transport switching.
 
 ### 2. Firmware UX Enhancements (Non-LCP)
 Personal tweaks added directly to the base LOOM-8 firmware on this fork (not specific to external controllers and not targeted for upstreaming):
@@ -57,7 +57,7 @@ Wire protocol implemented by the LOOM-8 Control firmware (`app/controller.h`, `a
 | --- | --- | --- | --- |
 | `0x01` | `HELLO` | `req, caps_lo, caps_hi, meter_ms` | Activate session on receiving port (`meter_ms`: `0` = 67 ms / ~15 Hz, else `30..127` ms). Replies with `HELLO_REPLY`, then streams snapshot if `CAP_AUTO_SNAP` is set. |
 | `0x02` | `GET_STATE` | `req, sections` | Stream snapshot (`sections` bitmask, `0x7F` = all: bit0 tracks/sel, bit1 scenes, bit2 transport, bit3 mutes, bit4 pat/song, bit5 params). |
-| `0x03` | `SELECT_TRACK` | `req, trk` | Select track (`0..7` instruments, `8..13` aux). Calls `track_select()` and updates `eng_midi_trk`. |
+| `0x03` | `SELECT_TRACK` | `req, trk` | Select track (`0..7` instruments, `8..13` aux: `8`=`COND`, `9`=`THROW`, `10`=`FX I`, `11`=`FX II`, `12`=`WEAVE`, `13`=`MOD`). Calls `track_select()`, moves aux selections onto an active page (`P_ENGINE` / `P_MOD`) when needed, and updates `eng_midi_trk`. |
 | `0x04` | `PRESET_STEP` | `req, trk, dir` | Step synth preset or drum kit by signed 7-bit `dir` (`trk=0x7F` = active instrument). Skips empty user slots; never touches scenes/patterns. |
 | `0x07` | `PARAM_DELTA` | `req, trk, pid, delta` | Relative signed 7-bit edit on logical `pid` (`0..15`, `trk=0x7F` = active). Clamps natively, records automation if live-recording, immediately emits `PARAM_STATE`. |
 | `0x08` | `PARAM_SET` | `req, trk, pid, val_lo, val_hi` | Absolute 14-bit set on scalar logical `pid` (rejected with `ERR_UNSUP` when unavailable or non-scalar mirrored knob). |
@@ -75,8 +75,11 @@ Wire protocol implemented by the LOOM-8 Control firmware (`app/controller.h`, `a
 | `0x15` | `DRUM_STEP_TOGGLE` | `req, trk, sound, step_lo, step_hi` | Toggle drum `sound` (`0..10`) on `step` (`0..255`) with native undo + dirty marking; replies with `ACK` + refreshed `DRUM_STEPS` (or `ERR_STATE` when `trk` is set to `"-"`). |
 | `0x16` | `SCENE_CLEAR` | `req, scene` | Undoable native clear/delete of scene `0..31` (`act_clear_scene()`). |
 | `0x17` | `PATTERN_CLEAR` | `req, trk, pat` | Undoable clear of all notes and lock/note lanes in `(trk, pat)`. |
-| `0x18` | `UI_NAV` | `req, op` | Remote FM-1 page navigation (`0`=`B_SEL`, `1`=next view/list item, `2`=prev view/list item, `3`=`B_HOME`, `4`=`B_GLO`, `5`=`B_ARP`). |
+| `0x18` | `UI_NAV` | `req, op` | Remote FM-1 page navigation & hold overlays (`0`=`B_SEL`, `1`=next view/list/held-step page, `2`=prev view/list, `3`=`B_HOME`, `4`=`B_GLO`, `5`=`B_ARP`, `6`=`B_EDIT`, `7`=`B_SEQ` without toggling freeplay, `8`=REC-settings hold ON, `9`=REC-settings hold OFF, `10`=move held step left, `11`=move held step right, `12`=next engine, `13`=prev engine). |
 | `0x19` | `PATTERN_CLONE` | `req, trk, src, dst[, flags]` | Undoable clone of `src` pattern (`0..7`) into `dst` (`0..7`) on `trk` (`0..7` or `0x7F` = active instrument), copying steps, locks, motion lanes, and loop length. `flags`: bit 0 = switch/cue `dst` (default `1`, also exits `"-"`), bit 1 = allow overwrite if `dst` is non-empty (default `0`, else `ERR_STATE`). Returns `ERR_EMPTY` if `src` is empty. |
+| `0x1A` | `TRACK_STEPS_GET` | `req, trk, page` | Read & subscribe to the 16-step window (`page` `0..15`, or `0x7F` = current `ui.bar`) for sequenced track `trk` (`0..9` = T1–T8, `COND`, `THROW`, or `0x7F` = active), syncing FM-1's `ui.bar` when on a steps page. Pass `page = 0x7E` to stop watching and clear any remote step holds. |
+| `0x1B` | `STEP_PAD` | `req, trk, page, step, down` | Mirror FM-1's `KM_STEP` pad press (`down=1`) / release (`down=0`) on `step` (`0..15`) of `page` (`0..15` or `0x7F`) for sequenced track `0..9`: short tap toggles step (adding last-played keyboard notes `ui.rem` or deleting existing step), hold mirrors FM-1's Step Edit knobs (`VELOCITY/LENGTH/CHANCE`, Shift tap -> `NUDGE`) onto K5–K8 without toggling, and hold step A + tap later step B sets step A's length to B (`step_length_to`). Immediately emits refreshed `TRACK_STEPS`. |
+| `0x1C` | `BRAIN_KEY` | `req, note, on` | Native Conductor (`AUX_BRAIN`) keyboard press (`on=1`) / release (`on=0`) for MIDI `note` (`1..127`): sets live chord/degree, auditions through Conductor's `hear` (`brain_link`) track, records into `COND` (live or step-record), stores `ui.rem` for step writing, auto-scrolls FM-1 octave, and lights held keys on FM-1's keyboard LEDs. Released cleanly on panic or disconnect. |
 
 ### Firmware → Controller Replies & Notifications (`0x40..0x7F`)
 
@@ -85,7 +88,7 @@ Wire protocol implemented by the LOOM-8 Control firmware (`app/controller.h`, `a
 | `0x40` | `HELLO_REPLY` | `req, ver, fw_maj, fw_min, caps_lo, caps_hi, ntrk(8), nscene(32), kit_note0, proj_gen, proj_slot, rev` (`kit_note0` = active/primary kit's `kit_note0()`, default `36`) |
 | `0x41` | `ACK` | `req, cmd, status, rev` (`status`: `0` OK, `1` RANGE, `2` UNSUP, `3` STATE, `4` EMPTY, `5` FORMAT) |
 | `0x42` | `STATE_BOUNDARY` | `kind(0=BEGIN,1=END), req, proj_gen, proj_slot, rev` |
-| `0x43` | `TRACK_SELECTED` | `rev, ui_trk(0..13), inst_trk(0..7), dsound(0..10), r2_page(0..38)` (stable wire page IDs: `0..3` Arrange/Song/Steps/Feel, `4..37` Engine..Lanes, `38` Euclid) |
+| `0x43` | `TRACK_SELECTED` | `rev, ui_trk(0..13), inst_trk(0..7), dsound(0..10), r2_page(0..40)` (stable wire page IDs: `0..3` Arrange/Song/Steps/Feel, `4..37` Engine..Lanes, `38` Euclid, `39` Record Settings hold, `40` Held Step Edit) |
 | `0x44` | `TRACK_INFO` | `rev, trk, ch(0..15), midi_out, eng, kit_slot(0..3|0x7F), r7, g7, b7, pkind, pid_lo, pid_hi, name_str` |
 | `0x45` | `PARAM_DESC` | `rev, trk, pid, pflags, lo_lo, lo_hi, hi_lo, hi_hi, val_lo, val_hi, name_str, txt_str` |
 | `0x46` | `PARAM_STATE` | `rev, trk, pid, pflags, val_lo, val_hi, live_lo, live_hi, txt_str` (`live=0x3FFF` when no lock/modulation active) |
@@ -97,11 +100,12 @@ Wire protocol implemented by the LOOM-8 Control firmware (`app/controller.h`, `a
 | `0x4C` | `DRUM_HITS` | `trk, mask_lo, mask_hi` (11-bit drum sound trigger bitmask) |
 | `0x4E` | `PATTERN_STATE` | `rev, pat[0..7], cued[0..7], used[0..9]` (`pat[t] = 0..7` or `0x7F` for `"-"` `PAT_NONE`; `cued[t] = 0..7` or `0x7F`; `used[0..9]` = 64-bit pattern-used mask packed 7 bits/byte) |
 | `0x50` | `DRUM_STEPS` | `rev, trk, sound(0..10|0x7F), page(0..15), len_lo, len_hi, mask...` (3 bytes for single sound, or `11 × 3 = 33` bytes when `sound=0x7F`) |
-| `0x51` | `PLAYHEAD` | `trk, step_lo, step_hi` (exact kit step transitions while playing; `0x7F, 0x7F` when stopped or track is set to `"-"`) |
+| `0x51` | `PLAYHEAD` | `trk, step_lo, step_hi` (active track playhead when watching `TRACK_STEPS`, else kit playhead; `0x7F, 0x7F` when stopped or track is set to `"-"`) |
+| `0x52` | `TRACK_STEPS` | `rev, trk, page(0..15), len_lo, len_hi, step_m[0..2], tail_m[0..2], held_m[0..2]` (16-bit active onset mask, sustained-length tail mask, and held-step mask, each packed as 3 × 7-bit bytes) |
 
 ### Logical Parameter IDs (`pid`, `0..15`, Aligned 1:1 with FM-1 4-Knob Pages)
 
-Turning an encoder automatically switches the FM-1 screen to its matching 4-knob page and highlights that knob. Row 2 (`4..7`) dynamically mirrors whichever sound/FX/master/Euclid page is currently shown on the FM-1 screen (via `page_knobs()` / `knob_do()`), defaulting to `ENV > Amp env` (or `MIDI > Sub`) when FM-1 is on `FX > Sends` or an arrangement/step/mix page.
+Turning an encoder automatically switches the FM-1 screen to its matching 4-knob page and highlights that knob. Row 2 (`4..7`) dynamically mirrors whichever sound/FX/master/sequencer page is currently shown on the FM-1 screen (via `page_knobs()` / `knob_do()` — including `Steps`, `Feel`, `Euclid`, held-step `Step Edit`, and held-REC `Record Settings`), defaulting to `ENV > Amp env` (or `MIDI > Sub`) when FM-1 is on `FX > Sends`, `Arrange`, `Song`, or `Mix`.
 
 | PID | Row / Page | Synth | Drum Kit (`EG_DRUMLINE`, selected sound) | MIDI (`EG_MIDI`) |
 | --- | --- | --- | --- | --- |
@@ -122,6 +126,14 @@ Turning an encoder automatically switches the FM-1 screen to its matching 4-knob
 | `14` | Shift Row 2 (`Filter`) | Env (`TP_FENV`) | Kit drive (`TP_FENV`) | unavailable |
 | `15` | Shift Row 2 (`Filter`) | Keytrack (`TP_KTRK`) | Kit hi cut (`TP_KTRK`) | unavailable |
 
+### Akai APC Key 25 MK2 Control Highlights
+
+- **Sequencer (`STOP ALL CLIPS`):** Toggles the 16-step Track Sequencer on Rows 3–4 and jumps FM-1 to `Steps` without stopping playback (tap again for live meters; `Shift + Stop All` = Panic). Keys play normally without leaving Steps, load FM-1's note memory (`ui.rem`), and temporarily show held keys + Conductor-snapped sibling LEDs on FM-1 while held. Tap a dim-white pad to add/delete a step (bright track color), hold step A + tap later step B to set length (sustained tail lights dimmer track color), hold a step + `◀`/`▶` to slide it left/right (auto-paginating across 16-step boundaries), or hold a step to edit `VELOCITY / LENGTH / CHANCE` on K5–K8 (tap `Shift` while holding for `NUDGE`).
+- **View Shortcuts, Presets & Engines:** `PAN` → Arp/Players, `SEND` → Global, `DEVICE` → Edit (also returns middle rows to live meters). `▲`/`▼` step presets or kits; hold `SHIFT + ▲`/`▼` to step the track's engine (same as `EDIT + ALGORITHM` on FM-1). Quick-tap `SHIFT` (released unused) to cycle FM-1 sub-pages; hold `SHIFT` for LFO & Filter knobs or other Shift combos.
+- **Pagination (`◀` / `▶`):** Moves a held Sequencer step left/right (`step_move`), or paginates 16-step bars in Track/Drum Sequencers and Pages 1–2 in Scenes whenever >1 page exists (arrows blink in available directions).
+- **Hold Record Settings (`REC` / `REC ARM`):** Hold either Record button to mirror FM-1's Record Settings (`CLICK`, `COUNT`, `QUANT`, `MODE`) onto K5–K8 and tweak without starting recording; quick-tap fires on release to arm or toggle recording as usual.
+- **Aux Tracks (`COND | THROW | WEAVE | MOD`) & Native Conductor Keys:** A 4-button row below T8 in the Android dashboard stays bidirectionally synced with FM-1's aux tracks (tapping any button selects it on FM-1 and mirrors its knobs onto K5–K8; scrolling FM-1's `ALGORITHM` knob highlights the active aux button instead of sticking on T1/T8). While `COND` is selected, playing APC keys drives FM-1's Conductor natively (setting live chords/degrees, auditioning via `hear`, supporting Sustain and `COND` step sequencing on Rows 3–4, and lighting held keys on FM-1).
+
 ---
 
 ## Building
@@ -132,7 +144,7 @@ Clone with submodules (`base/` and `base/bsp/`):
 git clone --recursive https://github.com/gabrii/fm1-loom-control.git
 ```
 
-- **Firmware**: see [`BUILDING.md`](BUILDING.md) — e.g. `./build.sh --release 0.38-rc1` (host tests: `./build.sh --host && python3 tests/host/controller_test.py`).
+- **Firmware**: see [`BUILDING.md`](BUILDING.md) — e.g. `./build.sh --release 0.39-lc` (host tests: `./build.sh --host && python3 tests/host/controller_test.py`).
 - **Android app**: open `clients/android/` in Android Studio or build directly from CLI: `cd clients/android && ANDROID_HOME="$HOME/Library/Android/sdk" ./gradlew testDebugUnitTest assembleDebug assembleRelease`.
 
 ## Licensing & Credits

@@ -167,7 +167,10 @@ COLD_OPT = {
 # (PL, pfl, glide_to, v_sounding) inlined and loops fast while avoiding -O2 code bloat and XIP pressure.
 OPTSIZE = {
     "dsp/synth.c": ["voice_chunk"],
-    "dsp/efx.c": ["spu_tick_m", "dl_full", "efx_jet", "efx_phaser", "do_lofi", "big_run"],
+    "dsp/efx.c": ["spu_tick_m", "dl_full", "efx_jet", "efx_phaser", "do_lofi", "big_run",
+                  "do_spu", "efx_chorus", "efx_char_stage", "ins_one"],
+    "dsp/d909.c": ["d909_render", "d9_shape_other", "d9_shape_post"],
+    "dsp/bass303.c": ["bass303_render", "drive_soft", "drive_rat", "run_decim"],
 }
 NOINLINE_FM = re.compile(
     r'(call [^\n@(]*@"?fm_(?:exp2f|expf|cosf|sinf|sin_turns)\.(?:o2|cold)"?\([^\n]*\))(?: #(\d+))?'

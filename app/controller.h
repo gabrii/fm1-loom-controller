@@ -54,8 +54,11 @@ enum {
     LCP_CMD_DRUM_STEP_TOGGLE = 0x15,  /* req, trk (0..7), sound (0..10), step_lo, step_hi */
     LCP_CMD_SCENE_CLEAR      = 0x16,  /* req, scene (0..31) */
     LCP_CMD_PATTERN_CLEAR    = 0x17,  /* req, trk (0..7 or 0x7F), pat (0..7) */
-    LCP_CMD_UI_NAV           = 0x18,  /* req, op (0=B_SEL, 1=view_next, 2=view_prev, 3=B_HOME, 4=B_GLO, 5=B_ARP) */
-    LCP_CMD_PATTERN_CLONE    = 0x19   /* req, trk (0..7 or 0x7F), src_pat (0..7), dst_pat (0..7)[, flags] */
+    LCP_CMD_UI_NAV           = 0x18,  /* req, op (0=B_SEL,1=next,2=prev,3=HOME,4=GLO,5=ARP,6=EDIT,7=SEQ,8=rec_on,9=rec_off,10=mv_l,11=mv_r,12=eng+,13=eng-) */
+    LCP_CMD_PATTERN_CLONE    = 0x19,  /* req, trk (0..7 or 0x7F), src_pat (0..7), dst_pat (0..7)[, flags] */
+    LCP_CMD_TRACK_STEPS_GET  = 0x1A,  /* req, trk (0..9 or 0x7F), page (0..15, 0x7F=cur bar, 0x7E=unwatch) */
+    LCP_CMD_STEP_PAD         = 0x1B,  /* req, trk (0..9 or 0x7F), page (0..15 or 0x7F), step (0..15), down (0/1) */
+    LCP_CMD_BRAIN_KEY        = 0x1C   /* req, note (1..127), on (0/1) — Conductor chord/degree key (+ hear link) */
 };
 
 /* Firmware -> Controller replies & state notifications (0x40..0x7F) */
@@ -77,7 +80,8 @@ enum {
     LCP_MSG_PATTERN_STATE    = 0x4E,  /* rev, p0..p7, c0..c7 (0x7F=no cue), u0..u9 (64-bit pat-used mask) */
     LCP_MSG_SONG_STATE       = 0x4F,  /* rev, len, loop, song_on, pos, rep, slot_scene */
     LCP_MSG_DRUM_STEPS       = 0x50,  /* rev, trk, sound (0..10 or 0x7F=all 11x3B), page, len2, mask... */
-    LCP_MSG_PLAYHEAD         = 0x51   /* trk, step_lo, step_hi (0x7F,0x7F=stopped) */
+    LCP_MSG_PLAYHEAD         = 0x51,  /* trk, step_lo, step_hi (0x7F,0x7F=stopped) */
+    LCP_MSG_TRACK_STEPS      = 0x52   /* rev, trk, page, len2, step_m3, tail_m3, held_m3 */
 };
 
 /* ACK / ERROR status codes */
@@ -136,11 +140,12 @@ enum {
 #define LCP_NONE_7  0x7Fu
 #define LCP_NONE_14 0x3FFFu
 
-/* Hooks called from app.c / ui.c / midicc.c / project.c */
+/* Hooks called from app.c / pages.c / ui.c / midicc.c / project.c */
 static void ctl_init(void);
 static void ctl_proj_changed(void);
 static void ctl_midi_pkt(uint32_t pkt);
 static int  ctl_sysex(const uint8_t *p, uint32_t n);
 static void ctl_ext_note(int trk, int raw_note, int on);
 static uint32_t ctl_ext_keys_mask(int trk);
+static int  ctl_rec_held(void);
 static void ctl_frame(void);

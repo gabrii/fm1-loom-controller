@@ -6638,7 +6638,7 @@ static void leds(void)
     if (ui.freeplay && (plat_ms() / 250u & 1u))
         b &= ~(1u << B_SEQ);                     /* free play: SEQ blinks */
     if (proj.lights) {
-        if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk)) {   /* (a kit's EDIT pages: its steps too) */
+        if ((steps_page(ui.page) || kit_edit_steps()) && is_seqt(trk) && (is_drum(trk) || !ctl_ext_keys_mask(trk))) {   /* (a kit's EDIT pages: its steps too) */
             const tpat_t *tp = tpat(trk);
             int ph = shown_pos(trk), slen = shown_len(trk);
             for (i = 0; i < 16; i++) {

@@ -263,7 +263,15 @@ def test_08_piano_keys_audio_fm1_leds_auto_octave_sustain_and_snap(host_bin: str
     rig.fm1_do("tap SEQ")
     rig.assert_fm1(page="Steps", track=2)
 
-    # Press C4 on APC piano keyboard -> FM-1 jumps to Engine (Edit), plays real audio, lights FM-1 C4 white[4] LED!
+    # Press C4 on APC piano keyboard while on Steps -> stays on Steps (does not force Edit) & plays real audio
+    rig.press_key("C4", vel=110)
+    rig.sync(wait_ms=100, read_leds=True)
+    rig.assert_fm1(page="Steps")
+    rig.release_key("C4")
+    rig.sync(wait_ms=60)
+
+    # Switch to Edit (Engine) -> playing C4 plays real audio and lights FM-1 C4 white[4] LED!
+    rig.fm1_do("tap EDIT")
     rig.press_key("C4", vel=110)
     rig.sync(wait_ms=100, read_leds=True)
     rig.assert_fm1(page="Engine")

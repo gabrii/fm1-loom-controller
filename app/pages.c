@@ -1113,7 +1113,7 @@ static void rec_mode_set(int m)
  * the page's own, recorded as they turn (a punch-in of motion, as the keys punch in notes) */
 static int rec_settings(void)
 {
-    return (ui.btn >> B_REC & 1u) && !home_held() && (!playing() || steps_page(ui.page));
+    return ((ui.btn >> B_REC & 1u) && !home_held() && (!playing() || steps_page(ui.page))) || ctl_rec_held();
 }
 static int kit_slot(int t)                           /* a kit track's place among the kits (scene_t kmute), -1 none */
 {

@@ -761,44 +761,47 @@ class LoomControlEngineTest {
     }
 
     @Test
-    fun homeModeShowsFourRowMetersAndArrowsOnlyPaginateViews() {
+    fun homeModeShowsFourRowMetersAndShiftTapCyclesViews() {
         val transport = FakeTransport()
         val engine = LoomControlEngine(transport)
         bootLinkedSession(engine, transport, t0 = 1000L)
         transport.drainLcpCommands()
 
-        // Toggle Scenes off via CLIP STOP (82) -> enters HOME (PadMode.FREE)
+        // Toggle Scenes off via CLIP STOP (82) -> enters HOME (PadMode.FREE); arrows stay OFF when nothing to paginate
         engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 82, 127), 1100L)
         assertEquals("HOME", engine.buildUiState().modePill.text)
-        assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[66])
-        assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[67])
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[66])
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[67])
 
-        // Left (66) -> CMD_UI_NAV(2 = prev page); Right (67) -> CMD_UI_NAV(1 = next page); NEVER 0 (B_SEL menu)
-        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 66, 127), 1150L)
-        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 67, 127), 1200L)
-        val navCmds = transport.drainLcpCommands()
-        assertEquals(2, navCmds.size)
-        assertEquals(LcpConstants.CMD_UI_NAV, navCmds[0][5].toInt() and 0xFF)
-        assertEquals(2, navCmds[0][7].toInt() and 0xFF) // prev page
-        assertEquals(LcpConstants.CMD_UI_NAV, navCmds[1][5].toInt() and 0xFF)
-        assertEquals(1, navCmds[1][7].toInt() and 0xFF) // next page
+        // Quick tap SHIFT (98) < 350 ms -> CMD_UI_NAV(1 = next page)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 98, 127), 1150L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 98, 0), 1250L)
+        val tapCmds = transport.drainLcpCommands()
+        assertEquals(1, tapCmds.size)
+        assertEquals(LcpConstants.CMD_UI_NAV, tapCmds[0][5].toInt() and 0xFF)
+        assertEquals(LcpConstants.UI_NAV_VIEW_NEXT, tapCmds[0][7].toInt() and 0xFF)
+
+        // Holding SHIFT >= 350 ms just to peek at LFO/Filter knobs does NOT cycle page on release
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 98, 127), 1300L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 98, 0), 1700L)
+        assertTrue(transport.drainLcpCommands().isEmpty())
 
         // High meter peak on T1 fills ALL 4 rows above Row 5 (Rows 1..4)
-        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_METERS, 1, 120, 0, 0, 0, 0, 0, 0, 0), 1250L)
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_METERS, 1, 120, 0, 0, 0, 0, 0, 0, 0), 1750L)
         for (row in 0 until 4) {
             assertTrue("Row ${row + 1} should be lit", (transport.apcPads[LoomControlEngine.indexToPad(row * 8)]?.second ?: 0) != 0)
         }
 
         // Muting T1 in Home view lights ALL 4 rows dim red
-        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 84, 127), 1300L)
-        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), LoomControlEngine.indexToPad(32).toByte(), 127), 1320L)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 84, 127), 1800L)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), LoomControlEngine.indexToPad(32).toByte(), 127), 1820L)
         for (row in 0 until 4) {
             assertEquals(2 to LcpConstants.PAD_RED, transport.apcPads[LoomControlEngine.indexToPad(row * 8)])
         }
-        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 84, 0), 1340L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 84, 0), 1840L)
 
         // Opening Pattern Select in Home view cleanly clears ALL 3 upper rows (0..23)
-        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 86, 127), 1400L)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 86, 127), 1900L)
         for (i in 0 until 24) {
             assertEquals(0 to 0, transport.apcPads[LoomControlEngine.indexToPad(i)])
         }
@@ -837,31 +840,291 @@ class LoomControlEngineTest {
     }
 
     @Test
-    fun sendAndDeviceButtonsJumpToGlobalAndArpAndReflectActivePageLeds() {
+    fun panSendAndDeviceButtonsJumpToArpGlobalAndEditAndReflectLeds() {
         val transport = FakeTransport()
         val engine = LoomControlEngine(transport)
         bootLinkedSession(engine, transport, t0 = 1000L)
         transport.drainLcpCommands()
 
-        // SEND (70, under T7) -> CMD_UI_NAV(UI_NAV_GLOBAL = 4)
-        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 70, 127), 1100L)
-        // DEVICE (71, under T8) -> CMD_UI_NAV(UI_NAV_ARP = 5)
+        // PAN (69) -> Arp, SEND (70) -> Global, DEVICE (71) -> Edit
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 69, 127), 1100L)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 70, 127), 1120L)
         engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 71, 127), 1150L)
         val cmds = transport.drainLcpCommands()
-        assertEquals(2, cmds.size)
-        assertEquals(LcpConstants.CMD_UI_NAV, cmds[0][5].toInt() and 0xFF)
-        assertEquals(LcpConstants.UI_NAV_GLOBAL, cmds[0][7].toInt() and 0xFF)
-        assertEquals(LcpConstants.CMD_UI_NAV, cmds[1][5].toInt() and 0xFF)
-        assertEquals(LcpConstants.UI_NAV_ARP, cmds[1][7].toInt() and 0xFF)
+        assertEquals(3, cmds.size)
+        assertEquals(LcpConstants.UI_NAV_ARP, cmds[0][7].toInt() and 0xFF)
+        assertEquals(LcpConstants.UI_NAV_GLOBAL, cmds[1][7].toInt() and 0xFF)
+        assertEquals(LcpConstants.UI_NAV_EDIT, cmds[2][7].toInt() and 0xFF)
 
-        // When FM-1 reports a Global page (28 = Mix), SEND (70) lights white and DEVICE (71) is off
+        // Global page (28 = Mix) -> SEND (70) white
         engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 2, 0, 0, 0, 28), 1200L)
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[69])
         assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[70])
         assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[71])
 
-        // When FM-1 reports an Arp page (24 = Players), DEVICE (71) lights white and SEND (70) is off
+        // Arp page (24 = Players) -> PAN (69) white
         engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 3, 0, 0, 0, 24), 1250L)
+        assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[69])
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[70])
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[71])
+
+        // Edit page (4 = Engine) -> DEVICE (71) white
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 4, 0, 0, 0, 4), 1300L)
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[69])
         assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[70])
         assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[71])
+    }
+
+    @Test
+    fun trackSequencerStopAllEntryStepPadsLengthBarsAndPagination() {
+        val transport = FakeTransport()
+        val engine = LoomControlEngine(transport)
+        bootLinkedSession(engine, transport, t0 = 1000L)
+        // Select T2 (cyan = APC 36) and mark playing
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 2, 1, 1, 0, 4), 1050L)
+        engine.onFm1MidiMessage(
+            lcpFrame(LcpConstants.MSG_TRANSPORT_STATE, 3, 1, 0, 0, 0, 0, 0, 1200 and 0x7F, (1200 ushr 7) and 0x7F),
+            1060L,
+        )
+        transport.drainLcpCommands()
+
+        // Tap STOP ALL CLIPS (81) while playing -> opens TRACK_SEQ WITHOUT stopping playback!
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 81, 127), 1100L)
+        val openCmds = transport.drainLcpCommands()
+        assertEquals(2, openCmds.size)
+        assertTrue(openCmds.none { (it[5].toInt() and 0xFF) == LcpConstants.CMD_TRANSPORT_SET })
+        assertEquals(LcpConstants.CMD_UI_NAV, openCmds[0][5].toInt() and 0xFF)
+        assertEquals(LcpConstants.UI_NAV_SEQ, openCmds[0][7].toInt() and 0xFF)
+        assertEquals(LcpConstants.CMD_TRACK_STEPS_GET, openCmds[1][5].toInt() and 0xFF)
+        assertEquals("SEQ", engine.buildUiState().modePill.text)
+
+        // Firmware reports stopped + 32-step pattern with step 0 active (bit 0) and steps 1..3 length tail (0x0E)
+        engine.onFm1MidiMessage(
+            lcpFrame(LcpConstants.MSG_TRANSPORT_STATE, 4, 0, 0, 0, 0, 0, 0, 1200 and 0x7F, (1200 ushr 7) and 0x7F),
+            1120L,
+        )
+        engine.onFm1MidiMessage(
+            lcpFrame(LcpConstants.MSG_TRACK_STEPS, 5, 1, 0, 32, 0, 0x01, 0, 0, 0x0E, 0, 0, 0, 0, 0),
+            1130L,
+        )
+        assertEquals(6 to 36, transport.apcPads[LoomControlEngine.indexToPad(16)]) // step 1 onset bright cyan
+        assertEquals(1 to 36, transport.apcPads[LoomControlEngine.indexToPad(17)]) // step 2 tail dim cyan
+        assertEquals(1 to 36, transport.apcPads[LoomControlEngine.indexToPad(19)]) // step 4 tail dim cyan
+        assertEquals(0 to LcpConstants.PAD_WHITE, transport.apcPads[LoomControlEngine.indexToPad(20)]) // step 5 empty dim white
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[66]) // page 0 -> ◀ off
+        assertEquals(LcpConstants.BTN_BLINK, transport.apcBtns[67]) // 32 steps -> ▶ blinking
+        assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[81]) // STOP ALL lit white in stopped SEQ
+
+        // Press & release step pad 5 (index 20) -> sends CMD_STEP_PAD down=1 then down=0
+        val padS5 = LoomControlEngine.indexToPad(20)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), padS5.toByte(), 127), 1200L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), padS5.toByte(), 0), 1260L)
+        val stepCmds = transport.drainLcpCommands()
+        assertEquals(2, stepCmds.size)
+        assertEquals(LcpConstants.CMD_STEP_PAD, stepCmds[0][5].toInt() and 0xFF)
+        assertEquals(4, stepCmds[0][9].toInt() and 0xFF) // stepOfs 4
+        assertEquals(1, stepCmds[0][10].toInt() and 0xFF) // down=1
+        assertEquals(0, stepCmds[1][10].toInt() and 0xFF) // down=0
+
+        // Tap ▶ (67) -> paginates to page 1 (Steps 17–32)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 67, 127), 1300L)
+        val pageCmds = transport.drainLcpCommands()
+        assertEquals(1, pageCmds.size)
+        assertEquals(LcpConstants.CMD_TRACK_STEPS_GET, pageCmds[0][5].toInt() and 0xFF)
+        assertEquals(1, pageCmds[0][8].toInt() and 0xFF) // page 1
+        assertEquals(LcpConstants.BTN_BLINK, transport.apcBtns[66]) // page 1 -> ◀ blinks
+        assertEquals(LcpConstants.BTN_OFF, transport.apcBtns[67]) // last page -> ▶ off
+
+        // Tap STOP ALL CLIPS (81) again while stopped -> exits SEQ back to METERS and unwatches (0x7E)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 81, 127), 1400L)
+        val exitCmds = transport.drainLcpCommands()
+        assertEquals(1, exitCmds.size)
+        assertEquals(LcpConstants.CMD_TRACK_STEPS_GET, exitCmds[0][5].toInt() and 0xFF)
+        assertEquals(0x7E, exitCmds[0][8].toInt() and 0xFF)
+    }
+
+    @Test
+    fun recAndRecArmHoldMirrorRecordSettingsWithoutRecordingAndTapOnRelease() {
+        val transport = FakeTransport()
+        val engine = LoomControlEngine(transport)
+        bootLinkedSession(engine, transport, t0 = 1000L)
+        transport.drainLcpCommands()
+
+        // 1. Hold REC (93) past 220 ms -> sends UI_NAV_REC_HOLD_ON; turning K5 tweaks settings; release sends OFF and NEVER records
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 93, 127), 2000L)
+        assertTrue(transport.drainLcpCommands().isEmpty())
+        engine.tick(2250L)
+        val holdOnCmds = transport.drainLcpCommands()
+        assertEquals(1, holdOnCmds.size)
+        assertEquals(LcpConstants.CMD_UI_NAV, holdOnCmds[0][5].toInt() and 0xFF)
+        assertEquals(LcpConstants.UI_NAV_REC_HOLD_ON, holdOnCmds[0][7].toInt() and 0xFF)
+
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 93, 0), 2500L)
+        val holdOffCmds = transport.drainLcpCommands()
+        assertEquals(1, holdOffCmds.size)
+        assertEquals(LcpConstants.UI_NAV_REC_HOLD_OFF, holdOffCmds[0][7].toInt() and 0xFF)
+
+        // 2. Quick tap REC (93) < 350 ms -> fires CMD_RECORD_SET(1 = REC + PLAY) on release
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 93, 127), 3000L)
+        assertTrue(transport.drainLcpCommands().isEmpty())
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 93, 0), 3120L)
+        val tapRecCmds = transport.drainLcpCommands()
+        assertEquals(1, tapRecCmds.size)
+        assertEquals(LcpConstants.CMD_RECORD_SET, tapRecCmds[0][5].toInt() and 0xFF)
+        assertEquals(1, tapRecCmds[0][7].toInt() and 0xFF)
+
+        // 3. Quick tap REC ARM (85) while stopped -> fires CMD_RECORD_SET(2 = step arm) on release
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 85, 127), 4000L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 85, 0), 4100L)
+        val tapArmCmds = transport.drainLcpCommands()
+        assertEquals(1, tapArmCmds.size)
+        assertEquals(LcpConstants.CMD_RECORD_SET, tapArmCmds[0][5].toInt() and 0xFF)
+        assertEquals(2, tapArmCmds[0][7].toInt() and 0xFF)
+
+        // 4. Hold REC ARM (85) + immediate K5 twist (< 220 ms) -> enters REC_HOLD_ON and does NOT record on release
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 85, 127), 5000L)
+        engine.onApcControlMessage(byteArrayOf(0xB0.toByte(), 52, 1), 5050L) // K5 turn
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 85, 0), 5150L)
+        val twistCmds = transport.drainLcpCommands()
+        assertTrue(twistCmds.any { (it[5].toInt() and 0xFF) == LcpConstants.CMD_UI_NAV && (it[7].toInt() and 0xFF) == LcpConstants.UI_NAV_REC_HOLD_ON })
+        assertTrue(twistCmds.any { (it[5].toInt() and 0xFF) == LcpConstants.CMD_UI_NAV && (it[7].toInt() and 0xFF) == LcpConstants.UI_NAV_REC_HOLD_OFF })
+        assertTrue(twistCmds.none { (it[5].toInt() and 0xFF) == LcpConstants.CMD_RECORD_SET })
+    }
+
+    @Test
+    fun auxTracksBidirectionalSyncAndNativeConductorKeys() {
+        val transport = FakeTransport()
+        val engine = LoomControlEngine(transport)
+        bootLinkedSession(engine, transport, t0 = 1000L)
+        transport.drainLcpCommands()
+        transport.drainMidiNotes()
+
+        // 1. FM-1 scrolls ALGORITHM onto COND (ui_trk=8, inst_trk=0 T1 kit, page=4 Engine)
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 2, LcpConstants.AUX_BRAIN, 0, 0, 4), 1100L)
+        val condUi = engine.buildUiState()
+        assertEquals("COND", condUi.headerTrackText)
+        assertEquals("Conductor", condUi.headerSoundText)
+        assertEquals("Conductor", condUi.headerPageText)
+        assertEquals("COND > Conductor", condUi.row2Title)
+        assertEquals("T1 · FX > Sends", condUi.row1Title)
+        // None of T1..T8 should stay highlighted; only COND is selected in auxTracks
+        assertTrue(condUi.tracks.none { it.isSelected })
+        assertEquals(listOf(true, false, false, false), condUi.auxTracks.map { it.isSelected })
+        // APC Row 5 pad for T1 (last inst track) is dim (mode 2), NOT bright-selected (mode 6)
+        assertEquals(2, transport.apcPads[LoomControlEngine.indexToPad(32)]?.first)
+
+        // 2. Playing APC keys while on COND routes via CMD_BRAIN_KEY (0x1C) even though instTrack T1 is a kit
+        engine.onApcKeysMessage(byteArrayOf(0x90.toByte(), 60, 100), 1200L)
+        engine.onApcKeysMessage(byteArrayOf(0x90.toByte(), 64, 100), 1210L)
+        engine.onApcKeysMessage(byteArrayOf(0x80.toByte(), 60, 0), 1250L)
+        engine.onApcKeysMessage(byteArrayOf(0x80.toByte(), 64, 0), 1260L)
+        val brainCmds = transport.drainLcpCommands()
+        assertEquals(4, brainCmds.size)
+        assertTrue(brainCmds.all { (it[5].toInt() and 0xFF) == LcpConstants.CMD_BRAIN_KEY })
+        assertEquals(60 to 1, (brainCmds[0][7].toInt() and 0xFF) to (brainCmds[0][8].toInt() and 0xFF))
+        assertEquals(64 to 1, (brainCmds[1][7].toInt() and 0xFF) to (brainCmds[1][8].toInt() and 0xFF))
+        assertEquals(60 to 0, (brainCmds[2][7].toInt() and 0xFF) to (brainCmds[2][8].toInt() and 0xFF))
+        assertEquals(64 to 0, (brainCmds[3][7].toInt() and 0xFF) to (brainCmds[3][8].toInt() and 0xFF))
+        // Zero raw MIDI NoteOn/NoteOff leaked to T1's kit channel
+        assertTrue(transport.drainMidiNotes().isEmpty())
+
+        // 3. Sustain on COND survives track switch back to T2 and releases via CMD_BRAIN_KEY(note, 0)
+        engine.onApcKeysMessage(byteArrayOf(0xB0.toByte(), 64, 127), 1300L) // arm sustain
+        engine.onApcKeysMessage(byteArrayOf(0x90.toByte(), 67, 100), 1310L) // press G4 -> sustain ON
+        engine.onApcKeysMessage(byteArrayOf(0x80.toByte(), 67, 0), 1320L)   // release G4 -> sustained
+        transport.drainLcpCommands()
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 3, 1, 1, 0, 4), 1350L) // back to T2
+        engine.onApcKeysMessage(byteArrayOf(0xB0.toByte(), 64, 127), 1400L) // disarm sustain -> releases G4 on COND
+        val susOffCmds = transport.drainLcpCommands()
+        assertEquals(1, susOffCmds.size)
+        assertEquals(LcpConstants.CMD_BRAIN_KEY, susOffCmds[0][5].toInt() and 0xFF)
+        assertEquals(67, susOffCmds[0][7].toInt() and 0xFF)
+        assertEquals(0, susOffCmds[0][8].toInt() and 0xFF)
+
+        // 4. Tapping COND / THROW / WEAVE / MOD buttons on the app sends CMD_SELECT_TRACK(8/9/12/13)
+        for (auxId in listOf(LcpConstants.AUX_BRAIN, LcpConstants.AUX_PUNCH, LcpConstants.AUX_WEAVE, LcpConstants.AUX_MOD)) {
+            engine.selectAuxTrack(auxId, 1500L)
+        }
+        val selCmds = transport.drainLcpCommands()
+        assertEquals(
+            listOf(LcpConstants.AUX_BRAIN, LcpConstants.AUX_PUNCH, LcpConstants.AUX_WEAVE, LcpConstants.AUX_MOD),
+            selCmds.map { it[7].toInt() and 0xFF },
+        )
+
+        // 5. Opening Sequencer (STOP ALL CLIPS) while on COND watches trk=8 and renders steps in white
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 4, LcpConstants.AUX_BRAIN, 1, 0, 4), 1600L)
+        transport.drainLcpCommands()
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 81, 127), 1650L)
+        val seqCmds = transport.drainLcpCommands()
+        assertTrue(seqCmds.any { (it[5].toInt() and 0xFF) == LcpConstants.CMD_TRACK_STEPS_GET && (it[7].toInt() and 0xFF) == LcpConstants.AUX_BRAIN })
+        engine.onFm1MidiMessage(
+            lcpFrame(LcpConstants.MSG_TRACK_STEPS, 5, LcpConstants.AUX_BRAIN, 0, 16, 0, 0x01, 0, 0, 0, 0, 0, 0, 0, 0),
+            1660L,
+        )
+        assertEquals(6 to LcpConstants.PAD_WHITE, transport.apcPads[LoomControlEngine.indexToPad(16)])
+    }
+
+    @Test
+    fun stepMoveArrowsCrossPageReleaseAndShiftUpDownEngineStep() {
+        val transport = FakeTransport()
+        val engine = LoomControlEngine(transport)
+        bootLinkedSession(engine, transport, t0 = 1000L)
+        engine.onFm1MidiMessage(lcpFrame(LcpConstants.MSG_TRACK_SELECTED, 2, 1, 1, 0, 2), 1050L)
+        // Enter Track Seq with 32-step pattern and step 15 active on Page 0
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 81, 127), 1100L)
+        engine.onFm1MidiMessage(
+            lcpFrame(LcpConstants.MSG_TRACK_STEPS, 3, 1, 0, 32, 0, 0x00, 0x00, 0x02, 0, 0, 0, 0, 0, 0),
+            1120L,
+        )
+        transport.drainLcpCommands()
+
+        // Hold step 15 (index 31) -> ◀/▶ light solid white (STEP_MOVE) and send UI_NAV 11 / 10
+        val pad15 = LoomControlEngine.indexToPad(31)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), pad15.toByte(), 127), 1200L)
+        assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[66])
+        assertEquals(LcpConstants.BTN_WHITE, transport.apcBtns[67])
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 67, 127), 1220L) // ▶ move right
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 66, 127), 1240L) // ◀ move left
+        val mvCmds = transport.drainLcpCommands()
+        assertTrue(mvCmds.any { (it[5].toInt() and 0xFF) == LcpConstants.CMD_UI_NAV && (it[7].toInt() and 0xFF) == LcpConstants.UI_NAV_STEP_MOVE_RIGHT })
+        assertTrue(mvCmds.any { (it[5].toInt() and 0xFF) == LcpConstants.CMD_UI_NAV && (it[7].toInt() and 0xFF) == LcpConstants.UI_NAV_STEP_MOVE_LEFT })
+
+        // Firmware reports step moved across boundary onto Page 1 (pg=1, steps=0x01, held=0x01)
+        engine.onFm1MidiMessage(
+            lcpFrame(LcpConstants.MSG_TRACK_STEPS, 4, 1, 1, 32, 0, 0x01, 0, 0, 0, 0, 0, 0x01, 0, 0),
+            1260L,
+        )
+        assertEquals(6 to LcpConstants.PAD_WHITE, transport.apcPads[LoomControlEngine.indexToPad(16)])
+
+        // Releasing original pad 15 clears trackHeldMask (pad 0 no longer stuck white!) and sends STEP_PAD down=0
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), pad15.toByte(), 0), 1300L)
+        val relCmds = transport.drainLcpCommands()
+        assertEquals(1, relCmds.size)
+        assertEquals(LcpConstants.CMD_STEP_PAD, relCmds[0][5].toInt() and 0xFF)
+        assertEquals(15, relCmds[0][9].toInt() and 0xFF)
+        assertEquals(0, relCmds[0][10].toInt() and 0xFF)
+        assertEquals(6 to 36, transport.apcPads[LoomControlEngine.indexToPad(16)]) // bright cyan onset, not stuck white!
+
+        // Hold Shift + tap ▲ (64, prev per presetUpDir=-1) & ▼ (65, next) -> engine prev/next;
+        // releasing Shift (< 350 ms) must NOT emit VIEW_NEXT!
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 98, 127), 2000L)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 64, 127), 2050L)
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 65, 127), 2100L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 98, 0), 2150L)
+        val engCmds = transport.drainLcpCommands()
+        assertEquals(2, engCmds.size)
+        assertEquals(LcpConstants.UI_NAV_ENGINE_PREV, engCmds[0][7].toInt() and 0xFF)
+        assertEquals(LcpConstants.UI_NAV_ENGINE_NEXT, engCmds[1][7].toInt() and 0xFF)
+        assertTrue(engCmds.none { (it[7].toInt() and 0xFF) == LcpConstants.UI_NAV_VIEW_NEXT })
+
+        // Long unused Shift hold (>= 350 ms) -> emits nothing on lift; quick unused tap (< 350 ms) -> VIEW_NEXT
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 98, 127), 3000L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 98, 0), 3400L)
+        assertTrue(transport.drainLcpCommands().isEmpty())
+        engine.onApcControlMessage(byteArrayOf(0x90.toByte(), 98, 127), 4000L)
+        engine.onApcControlMessage(byteArrayOf(0x80.toByte(), 98, 0), 4120L)
+        val tapCmds = transport.drainLcpCommands()
+        assertEquals(1, tapCmds.size)
+        assertEquals(LcpConstants.UI_NAV_VIEW_NEXT, tapCmds[0][7].toInt() and 0xFF)
     }
 }

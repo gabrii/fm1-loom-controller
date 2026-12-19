@@ -39,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.loom8control.engine.ActiveFm1Transport
+import com.example.loom8control.engine.AuxTrackButtonUi
 import com.example.loom8control.engine.HeaderPillUi
 import com.example.loom8control.engine.KnobCellUi
 import com.example.loom8control.engine.LinkStatus
@@ -59,6 +60,7 @@ fun LoomDashboardScreen(
     state: LoomDashboardState,
     activeTransport: ActiveFm1Transport = ActiveFm1Transport.NONE,
     bridgeStopped: Boolean = false,
+    onSelectAuxTrack: (Int) -> Unit = {},
     onOpenDevices: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenGuide: () -> Unit,
@@ -97,7 +99,9 @@ fun LoomDashboardScreen(
                 ) {
                     TrackColumn(
                         tracks = state.tracks,
+                        auxTracks = state.auxTracks,
                         palette = palette,
+                        onSelectAuxTrack = onSelectAuxTrack,
                         modifier = Modifier
                             .fillMaxHeight()
                             .weight(0.285f),
@@ -131,7 +135,9 @@ fun LoomDashboardScreen(
                     )
                     TrackColumn(
                         tracks = state.tracks,
+                        auxTracks = state.auxTracks,
                         palette = palette,
+                        onSelectAuxTrack = onSelectAuxTrack,
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(0.45f),
@@ -409,7 +415,9 @@ private fun StatusPill(
 @Composable
 private fun TrackColumn(
     tracks: List<TrackRowUi>,
+    auxTracks: List<AuxTrackButtonUi>,
     palette: LoomUiPalette,
+    onSelectAuxTrack: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -427,6 +435,58 @@ private fun TrackColumn(
                     .fillMaxWidth()
                     .weight(1f),
             )
+        }
+        if (auxTracks.isNotEmpty()) {
+            AuxTrackRow(
+                auxTracks = auxTracks,
+                palette = palette,
+                onSelectAuxTrack = onSelectAuxTrack,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(0.85f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuxTrackRow(
+    auxTracks: List<AuxTrackButtonUi>,
+    palette: LoomUiPalette,
+    onSelectAuxTrack: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.padding(top = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (aux in auxTracks) {
+            val bg = if (aux.isSelected) palette.aux else palette.panel2
+            val fg = if (aux.isSelected) palette.bg else palette.dim
+            val shape = RoundedCornerShape(5.dp)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(shape)
+                    .background(bg)
+                    .then(
+                        if (!aux.isSelected) Modifier.border(1.dp, palette.line, shape) else Modifier,
+                    )
+                    .clickable { onSelectAuxTrack(aux.trackId0) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = aux.label,
+                    color = fg,
+                    fontSize = 11.sp,
+                    fontWeight = if (aux.isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                    letterSpacing = 0.2.sp,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }

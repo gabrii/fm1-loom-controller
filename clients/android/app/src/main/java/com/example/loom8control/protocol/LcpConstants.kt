@@ -54,16 +54,38 @@ object LcpConstants {
     const val CMD_PATTERN_CLEAR = 0x17
     const val CMD_UI_NAV = 0x18
     const val CMD_PATTERN_CLONE = 0x19
+    const val CMD_TRACK_STEPS_GET = 0x1A
+    const val CMD_STEP_PAD = 0x1B
+    const val CMD_BRAIN_KEY = 0x1C
+
+    // 0-based FM-1 aux track IDs (pattern.h: AUX_BRAIN..AUX_MOD)
+    const val AUX_BRAIN = 8
+    const val AUX_PUNCH = 9
+    const val AUX_FX1 = 10
+    const val AUX_FX2 = 11
+    const val AUX_WEAVE = 12
+    const val AUX_MOD = 13
 
     // LCP_CMD_UI_NAV (0x18) opcodes
     const val UI_NAV_VIEW_NEXT = 1
     const val UI_NAV_VIEW_PREV = 2
     const val UI_NAV_GLOBAL = 4
     const val UI_NAV_ARP = 5
+    const val UI_NAV_EDIT = 6
+    const val UI_NAV_SEQ = 7
+    const val UI_NAV_REC_HOLD_ON = 8
+    const val UI_NAV_REC_HOLD_OFF = 9
+    const val UI_NAV_STEP_MOVE_LEFT = 10
+    const val UI_NAV_STEP_MOVE_RIGHT = 11
+    const val UI_NAV_ENGINE_NEXT = 12
+    const val UI_NAV_ENGINE_PREV = 13
 
-    // Built-in FM-1 keyboard default velocity (ui.c: engine_key(..., 127)) & knob touch hold (ui.c: 900 ms)
+    // Built-in FM-1 keyboard default velocity (ui.c: engine_key(..., 127)), knob touch hold (900 ms),
+    // and APC button tap-vs-hold thresholds (REC settings hold & Shift tap-to-cycle pages)
     const val FM1_DEFAULT_KEY_VEL = 127
     const val KNOB_TOUCH_HOLD_MS = 900L
+    const val REC_HOLD_PREVIEW_MS = 220L
+    const val TAP_HOLD_THRESHOLD_MS = 350L
 
     // Firmware -> Controller replies & notifications (0x40..0x7F)
     const val MSG_HELLO_REPLY = 0x40
@@ -83,6 +105,7 @@ object LcpConstants {
     const val MSG_SONG_STATE = 0x4F
     const val MSG_DRUM_STEPS = 0x50
     const val MSG_PLAYHEAD = 0x51
+    const val MSG_TRACK_STEPS = 0x52
 
     // Param descriptor flags
     const val PF_AVAIL = 1 shl 0
@@ -128,13 +151,30 @@ object LcpConstants {
     )
 
     val AUX_NAMES: Map<Int, String> = mapOf(
-        8 to "COND",
-        9 to "THROW",
-        10 to "FX I",
-        11 to "FX II",
-        12 to "WEAVE",
-        13 to "MOD",
+        AUX_BRAIN to "COND",
+        AUX_PUNCH to "THROW",
+        AUX_FX1 to "FX I",
+        AUX_FX2 to "FX II",
+        AUX_WEAVE to "WEAVE",
+        AUX_MOD to "MOD",
     )
+
+    val AUX_FULL_NAMES: Map<Int, String> = mapOf(
+        AUX_BRAIN to "Conductor",
+        AUX_PUNCH to "Throws",
+        AUX_FX1 to "FX I",
+        AUX_FX2 to "FX II",
+        AUX_WEAVE to "Weave",
+        AUX_MOD to "Modulation",
+    )
+
+    fun pageNameFor(wirePage: Int, uiTrack1: Int): String = when {
+        uiTrack1 == AUX_BRAIN + 1 && wirePage == 4 -> "Conductor"
+        uiTrack1 == AUX_BRAIN + 1 && wirePage == 5 -> "Routing"
+        uiTrack1 == AUX_BRAIN + 1 && wirePage == 7 -> "Follow"
+        uiTrack1 == AUX_WEAVE + 1 && wirePage == 4 -> "Weave"
+        else -> PAGE_NAMES[wirePage] ?: "Envelope"
+    }
 
     val PAGE_NAMES: Map<Int, String> = mapOf(
         0 to "Arrange", 1 to "Song", 2 to "Steps", 3 to "Feel",
@@ -146,6 +186,7 @@ object LcpConstants {
         27 to "Weave", 28 to "Mix", 29 to "Master EQ", 30 to "Master FX",
         31 to "Master filter", 32 to "Master out", 33 to "LFO",
         34 to "Setup", 35 to "Voices", 36 to "Debug", 37 to "Lanes", 38 to "Euclid",
+        39 to "Record Settings", 40 to "Step Edit",
     )
 
     val DRUM_COLORS: IntArray = intArrayOf(5, 9, 13, 12, 56, 37, 41, 48, 52, 21, 28)

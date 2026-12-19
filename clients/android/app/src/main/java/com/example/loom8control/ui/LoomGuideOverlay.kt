@@ -70,6 +70,7 @@ private enum class GuideTab(val title: String) {
     OVERVIEW("Overview"),
     SCENES("Scenes"),
     PATTERNS("Patterns"),
+    SEQUENCER("Sequencer"),
     DRUMS("Drums"),
     SOLO_MUTE("Solo / Mute"),
     KNOBS("Knobs & Nav"),
@@ -81,11 +82,11 @@ private enum class OverviewZone(
     val subtitle: String,
     val jumpTo: GuideTab?,
 ) {
-    PADS("8×5 RGB Pads", "Scenes, Patterns, Drum Sequencer, live meters & Track Select", GuideTab.SCENES),
-    SOFT_KEYS("Soft Keys Strip", "Clip Stop, Solo, Mute, Rec Arm, Select & Stop All Clips", GuideTab.SOLO_MUTE),
-    BOTTOM("Arrows & Knob Ctrl", "▲ ▼ presets · ◀ ▶ pages · Vol fixed vel · Send Global · Dev Arp", GuideTab.KNOBS),
-    KNOBS("8 Encoders (K1–K8)", "2×4 knobs: FX Sends & Live/ENV · hold Shift for LFO & Filter", GuideTab.KNOBS),
-    RIGHT_CTRL("Sustain, Shift & Transport", "Sustain, Oct −/+, Play/Pause, Rec & Shift below knobs", GuideTab.TRANSPORT),
+    PADS("8×5 RGB Pads", "Scenes, Patterns, Track & Drum Sequencers, live meters & Track Select", GuideTab.SEQUENCER),
+    SOFT_KEYS("Soft Keys Strip", "Clip Stop, Solo, Mute, Rec Arm (hold settings), Select & Stop All (Seq)", GuideTab.SOLO_MUTE),
+    BOTTOM("Arrows & Knob Ctrl", "▲ ▼ presets · ◀ ▶ paginate · Vol vel · Pan Arp · Send Global · Dev Edit", GuideTab.KNOBS),
+    KNOBS("8 Encoders (K1–K8)", "2×4 knobs: FX Sends & Live FM-1 Page · hold Shift for LFO & Filter", GuideTab.KNOBS),
+    RIGHT_CTRL("Sustain, Shift & Transport", "Sustain, Oct −/+, Play/Pause, Rec (hold settings) & Shift (tap views)", GuideTab.TRANSPORT),
 }
 
 private sealed class ApcTarget {
@@ -1471,6 +1472,33 @@ private fun actionsFor(tab: GuideTab): List<GuideActionInfo> = when (tab) {
         ),
     )
 
+    GuideTab.SEQUENCER -> listOf(
+        GuideActionInfo(
+            id = "seq_open",
+            title = "Open Sequencer & Toggle Steps",
+            detail = "Tap Stop All to jump FM-1 to Steps and light the 16-step grid on Rows 3–4 (works on T1–T8, COND & THROW). Play keys to remember notes, then tap pads to add or remove steps.",
+            durationMs = 5_000L,
+        ),
+        GuideActionInfo(
+            id = "seq_length",
+            title = "Step Length (Hold + Tap)",
+            detail = "Hold a step pad and tap a later step to set its length — sustained steps light in dimmer track color just like FM-1's length bar.",
+            durationMs = 4_600L,
+        ),
+        GuideActionInfo(
+            id = "seq_knobs",
+            title = "Hold Step → Knobs & Move (◀/▶)",
+            detail = "Hold any step pad to edit VELOCITY, LENGTH & CHANCE on K5–K8 (tap Shift for NUDGE), or tap ◀/▶ to slide the step across beats & pages.",
+            durationMs = 4_600L,
+        ),
+        GuideActionInfo(
+            id = "seq_page",
+            title = "16-Step Pages (◀/▶) & Exit",
+            detail = "When a pattern exceeds 16 steps, blinking ◀/▶ flip 16-step pages in sync with FM-1. Tap Stop All again (or Device for Edit) to exit.",
+            durationMs = 4_400L,
+        ),
+    )
+
     GuideTab.DRUMS -> listOf(
         GuideActionInfo(
             id = "drm_open",
@@ -1522,30 +1550,36 @@ private fun actionsFor(tab: GuideTab): List<GuideActionInfo> = when (tab) {
         ),
         GuideActionInfo(
             id = "kn_shift",
-            title = "Hold Shift → LFO & Filter",
-            detail = "Hold Shift below Sustain on the right side to switch K1–K4 to LFO and K5–K8 to Filter.",
-            durationMs = 4_400L,
+            title = "Tap Shift → Views · Hold → LFO/Filter",
+            detail = "Quick-tap Shift below Sustain to cycle FM-1 pages (like Select). Hold Shift to switch K1–K4 to LFO and K5–K8 to Filter.",
+            durationMs = 4_800L,
         ),
         GuideActionInfo(
             id = "kn_arrows",
-            title = "Presets (▲/▼) & Pages (◀/▶)",
-            detail = "Tap ▲/▼ to step presets or kits. In Home view (or with Shift), tap ◀/▶ to flip pages inside the current FM-1 view.",
+            title = "Presets (▲/▼), Engine (Shift+▲/▼) & ◀/▶",
+            detail = "Tap ▲/▼ to step presets or kits; hold Shift + ▲/▼ to step engines. ◀/▶ slide a held Sequencer step or paginate multi-page Scenes & Sequencers.",
             durationMs = 4_600L,
         ),
         GuideActionInfo(
             id = "kn_shortcuts",
-            title = "Global (Send) & Arp (Device)",
-            detail = "Tap Send (under T7) to jump straight to FM-1 Global pages, or Device (under T8) to jump straight to Arp / Players.",
-            durationMs = 4_200L,
+            title = "Arp (Pan), Global (Send), Edit (Dev) & Aux",
+            detail = "Bottom row under T6–T8: Pan → Arp/Players, Send → Global, Device → Edit. Use the COND/THROW/WEAVE/MOD row under T8 in the app to jump to aux tracks (keys play Conductor natively on COND).",
+            durationMs = 4_400L,
         ),
     )
 
     GuideTab.TRANSPORT -> listOf(
         GuideActionInfo(
             id = "tr_playrec",
-            title = "Play ▶/❚❚ & Instant Rec ●",
-            detail = "Tap ▶/❚❚ on the right below the knobs to start playback, or tap ● to record & play immediately in tempo unison.",
+            title = "Play ▶/❚❚ & Tap Rec ●",
+            detail = "Tap ▶/❚❚ below the knobs to start playback, or quick-tap ● (fires on release) to record & play immediately in tempo unison.",
             durationMs = 4_800L,
+        ),
+        GuideActionInfo(
+            id = "tr_rec_hold",
+            title = "Hold Rec / Rec Arm → Settings",
+            detail = "Hold ● or Rec Arm to mirror FM-1's Record Settings (CLICK, COUNT, QUANT, MODE) onto K5–K8 — tweak freely and release without recording.",
+            durationMs = 4_600L,
         ),
         GuideActionInfo(
             id = "tr_sustain",
@@ -1561,9 +1595,9 @@ private fun actionsFor(tab: GuideTab): List<GuideActionInfo> = when (tab) {
         ),
         GuideActionInfo(
             id = "tr_stop",
-            title = "Stop All & Shift Panic",
-            detail = "Tap Stop All to stop playback and release sustain. Hold Shift + tap Stop All for an instant all-notes-off Panic.",
-            durationMs = 4_200L,
+            title = "Stop All → Sequencer & Shift Panic",
+            detail = "Tap Stop All anytime (even while playing) to open or close the 16-step Sequencer on Rows 3–4. Shift + Stop All = Panic.",
+            durationMs = 4_400L,
         ),
     )
 }
@@ -1928,7 +1962,7 @@ private fun buildFrame(
                     }
                 }
                 caption = when {
-                    inHome -> "Clip Stop toggled off → Home view (4-row meters & ◀/▶ pages)"
+                    inHome -> "Clip Stop toggled off → Home view (4-row meters · tap Shift for pages)"
                     flippedPage2 -> "Scenes Page 2 (S17–S32) — blinking ◀ returns to Page 1"
                     else -> "Tap blinking ▶ on bottom row to flip to Scenes 17–32"
                 }
@@ -2100,6 +2134,150 @@ private fun buildFrame(
                         holding -> "Holding P6 for 3 seconds (1s · 2s · 3s)…"
                         else -> "Hold filled pattern pad for 3 seconds to delete"
                     }
+                }
+            }
+        }
+
+        GuideTab.SEQUENCER -> {
+            fillScenes(activeIdx = 1, filled = setOf(1, 2, 3, 4))
+            softBg[0] = brightWhite; softFg[0] = palette.bg
+            val trkCol = 1
+            val trkInk = inks[trkCol]
+
+            fun drawSeqGrid(
+                onsets: Set<Int>,
+                tails: Set<Int> = emptySet(),
+                held: Set<Int> = emptySet(),
+                pageOffset: Int = 0,
+            ) {
+                for (s in 0 until 16) {
+                    val r = 2 + (s / 8)
+                    val c = s % 8
+                    val lbl = (pageOffset + s + 1).toString()
+                    pads[r][c] = when {
+                        held.contains(s) -> PadVisual(brightWhite, lbl, brightWhite, palette.bg)
+                        onsets.contains(s) -> PadVisual(trkInk, lbl, brightWhite, palette.bg)
+                        tails.contains(s) -> PadVisual(trkInk.copy(alpha = 0.36f), lbl, null, palette.text)
+                        else -> PadVisual(dimWhite.copy(alpha = 0.38f), lbl, null, palette.dim)
+                    }
+                }
+            }
+
+            when (actionId) {
+                "seq_open" -> {
+                    val open = timeMs >= 1_100L
+                    val added = timeMs in 2_600L until 3_950L
+                    fillTracksAnd2RowMeters(selectedTrackCol = trkCol, showMeters = !open)
+                    if (open) {
+                        stopAllBg = brightWhite; stopAllFg = palette.bg; stopAllGlow = brightWhite
+                        drawSeqGrid(onsets = if (added) setOf(0, 4, 8) else setOf(0, 8))
+                        knobLabels = listOf("K1 FX1", "K2 FX2", "K3 PAN", "K4 LVL", "K5 PAT", "K6 LEN", "K7 SCL", "K8 DIR")
+                    }
+                    primaryFinger = { m ->
+                        val pStart = m.touchPointOf(ApcTarget.SoftKey(4))
+                        val pStop = m.touchPointOf(ApcTarget.StopAll)
+                        val pStep5 = m.touchPointOf(ApcTarget.Pad(2, 4))
+                        when {
+                            timeMs < 850L -> {
+                                val k = easeInOut(timeMs / 850f)
+                                FingerPose(lerp(pStart.x, pStop.x, k), lerp(pStart.y, pStop.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                            }
+                            timeMs < 1_450L -> FingerPose(pStop.x, pStop.y, FingerPhase.PRESS, tapPulse = (timeMs - 850L) / 600f, badge = "SEQ", alpha = fingerAlpha)
+                            timeMs < 2_350L -> {
+                                val k = easeInOut((timeMs - 1_450L) / 900f)
+                                FingerPose(lerp(pStop.x, pStep5.x, k), lerp(pStop.y, pStep5.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                            }
+                            timeMs < 2_950L -> FingerPose(pStep5.x, pStep5.y, FingerPhase.PRESS, tapPulse = (timeMs - 2_350L) / 600f, badge = "ADD", alpha = fingerAlpha)
+                            timeMs < 3_700L -> FingerPose(pStep5.x, pStep5.y, FingerPhase.HOVER, alpha = fingerAlpha)
+                            timeMs < 4_300L -> FingerPose(pStep5.x, pStep5.y, FingerPhase.PRESS, tapPulse = (timeMs - 3_700L) / 600f, badge = "DEL", alpha = fingerAlpha)
+                            else -> FingerPose(pStep5.x, pStep5.y, FingerPhase.HOVER, alpha = fingerAlpha)
+                        }
+                    }
+                    caption = when {
+                        timeMs >= 3_950L -> "Tap a bright step again to delete it — just like FM-1's sequencer"
+                        added -> "Step 5 placed with last-played keyboard notes (bright track color)"
+                        open -> "Rows 3–4 show 16 steps (dim white = empty) · play keys & tap a pad"
+                        else -> "Tap Stop All Clips to enter FM-1 Sequencer mode on Rows 3–4"
+                    }
+                }
+
+                "seq_length" -> {
+                    fillTracksAnd2RowMeters(selectedTrackCol = trkCol, showMeters = false)
+                    stopAllBg = brightWhite; stopAllFg = palette.bg; stopAllGlow = brightWhite
+                    val holding = timeMs in 500L until 3_400L
+                    val stretched = timeMs >= 2_250L
+                    drawSeqGrid(
+                        onsets = setOf(0, 8),
+                        tails = if (stretched) setOf(1, 2, 3) else emptySet(),
+                        held = if (holding && !stretched) setOf(0) else emptySet(),
+                    )
+                    if (holding) {
+                        holdAnchor = HoldAnchor(ApcTarget.Pad(2, 0), "HOLD 1")
+                    }
+                    primaryFinger = { m ->
+                        val pStart = m.touchPointOf(ApcTarget.Pad(2, 1))
+                        val p4 = m.touchPointOf(ApcTarget.Pad(2, 3))
+                        when {
+                            timeMs < 1_900L -> {
+                                val k = easeInOut(((timeMs - 600L) / 1_300f).coerceIn(0f, 1f))
+                                FingerPose(lerp(pStart.x, p4.x, k), lerp(pStart.y, p4.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                            }
+                            timeMs < 2_600L -> FingerPose(p4.x, p4.y, FingerPhase.PRESS, tapPulse = (timeMs - 1_900L) / 700f, badge = "LEN 4", alpha = fingerAlpha)
+                            else -> FingerPose(p4.x, p4.y, FingerPhase.HOVER, alpha = fingerAlpha)
+                        }
+                    }
+                    caption = when {
+                        stretched -> "Steps 2–4 light dimmer track color showing Step 1's sustained length"
+                        holding -> "Holding Step 1 — tap Step 4 to stretch its length across 4 steps"
+                        else -> "Hold any step pad, then tap a later step to set note length"
+                    }
+                }
+
+                "seq_knobs" -> {
+                    fillTracksAnd2RowMeters(selectedTrackCol = trkCol, showMeters = false)
+                    stopAllBg = brightWhite; stopAllFg = palette.bg; stopAllGlow = brightWhite
+                    val sweep = (sin(timeMs / 430.0) * 0.35 + 0.52).toFloat()
+                    val tailCount = ((sweep * 4f).toInt()).coerceIn(1, 4)
+                    val tails = (1..tailCount).toSet()
+                    drawSeqGrid(onsets = setOf(0, 8), tails = tails, held = setOf(0))
+                    holdAnchor = HoldAnchor(ApcTarget.Pad(2, 0), "HOLD 1")
+                    knobLabels = listOf("K1 FX1", "K2 FX2", "K3 PAN", "K4 LVL", "K5 VEL", "K6 LEN", "K7 CHNC", "K8 —")
+                    knobValues[5] = sweep
+                    knobHighlightMask = 1 shl 5
+                    primaryFinger = { m ->
+                        val kLen = m.touchPointOf(ApcTarget.Knob(5))
+                        FingerPose(kLen.x, kLen.y, FingerPhase.PRESS, badge = "LENGTH", alpha = fingerAlpha)
+                    }
+                    caption = "Hold Step 1 → K5–K8 mirror VEL, LEN & CHANCE (tap Shift for NUDGE)"
+                }
+
+                else -> { // seq_page
+                    fillTracksAnd2RowMeters(selectedTrackCol = trkCol, showMeters = false)
+                    stopAllBg = brightWhite; stopAllFg = palette.bg; stopAllGlow = brightWhite
+                    val onPage2 = timeMs >= 1_450L
+                    drawSeqGrid(
+                        onsets = if (onPage2) setOf(2, 6, 12) else setOf(0, 4, 8),
+                        tails = if (onPage2) setOf(3) else setOf(1, 2),
+                        pageOffset = if (onPage2) 16 else 0,
+                    )
+                    if (!onPage2 && arrowBlinkOn) {
+                        bottomBg[3] = redBtnLit; bottomFg[3] = brightWhite; bottomGlow[3] = redBtnLit
+                    } else if (onPage2 && arrowBlinkOn) {
+                        bottomBg[2] = redBtnLit; bottomFg[2] = brightWhite; bottomGlow[2] = redBtnLit
+                    }
+                    primaryFinger = { m ->
+                        val pStart = m.touchPointOf(ApcTarget.Pad(3, 3))
+                        val pRight = m.touchPointOf(ApcTarget.Bottom(3))
+                        when {
+                            timeMs < 1_100L -> {
+                                val k = easeInOut(timeMs / 1_100f)
+                                FingerPose(lerp(pStart.x, pRight.x, k), lerp(pStart.y, pRight.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                            }
+                            timeMs < 1_750L -> FingerPose(pRight.x, pRight.y, FingerPhase.PRESS, tapPulse = (timeMs - 1_100L) / 650f, badge = "STEPS 17–32", alpha = fingerAlpha)
+                            else -> FingerPose(pRight.x, pRight.y, FingerPhase.HOVER, alpha = fingerAlpha)
+                        }
+                    }
+                    caption = if (onPage2) "Page 2 (Steps 17–32) synced with FM-1 — blinking ◀ returns to Page 1" else "Blinking ▶ paginates 16-step bars when pattern length > 16"
                 }
             }
         }
@@ -2375,40 +2553,55 @@ private fun buildFrame(
 
             "kn_shift" -> {
                 fillTracksAnd4RowMeters(selectedTrackCol = 1)
-                shiftKnobsActive = true
-                rightBg[5] = brightWhite; rightFg[5] = palette.bg; rightGlow[5] = brightWhite
-                holdAnchor = HoldAnchor(ApcTarget.RightCtrl(5), "HOLD SHIFT")
-                knobLabels = listOf("K1 L.TY", "K2 L.SP", "K3 L.AM", "K4 L.DS", "K5 CUT", "K6 RES", "K7 F.EN", "K8 K.TR")
-                val sweep = (sin(timeMs / 430.0) * 0.38 + 0.52).toFloat()
-                knobValues[4] = sweep
-                knobHighlightMask = 1 shl 4
-                primaryFinger = { m ->
-                    val kCut = m.touchPointOf(ApcTarget.Knob(4))
-                    FingerPose(kCut.x, kCut.y, FingerPhase.PRESS, badge = "CUTOFF", alpha = fingerAlpha)
+                val inHoldPhase = timeMs >= 2_200L
+                val tapShift = timeMs in 800L until 1_350L
+                if (inHoldPhase) {
+                    shiftKnobsActive = true
+                    rightBg[5] = brightWhite; rightFg[5] = palette.bg; rightGlow[5] = brightWhite
+                    holdAnchor = HoldAnchor(ApcTarget.RightCtrl(5), "HOLD SHIFT")
+                    knobLabels = listOf("K1 L.TY", "K2 L.SP", "K3 L.AM", "K4 L.DS", "K5 CUT", "K6 RES", "K7 F.EN", "K8 K.TR")
+                    val sweep = (sin(timeMs / 430.0) * 0.38 + 0.52).toFloat()
+                    knobValues[4] = sweep
+                    knobHighlightMask = 1 shl 4
+                } else if (tapShift) {
+                    rightBg[5] = brightWhite; rightFg[5] = palette.bg; rightGlow[5] = brightWhite
                 }
-                caption = "Hold Shift (below Sustain) → K1–K4 become LFO · K5–K8 become Filter"
+                primaryFinger = { m ->
+                    val pShift = m.touchPointOf(ApcTarget.RightCtrl(5))
+                    val kCut = m.touchPointOf(ApcTarget.Knob(4))
+                    when {
+                        timeMs < 800L -> FingerPose(pShift.x, pShift.y, FingerPhase.HOVER, alpha = fingerAlpha)
+                        tapShift -> FingerPose(pShift.x, pShift.y, FingerPhase.PRESS, tapPulse = (timeMs - 800L) / 550f, badge = "NEXT VIEW", alpha = fingerAlpha)
+                        timeMs < 2_200L -> {
+                            val k = easeInOut((timeMs - 1_350L) / 850f)
+                            FingerPose(lerp(pShift.x, kCut.x, k), lerp(pShift.y, kCut.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                        }
+                        else -> FingerPose(kCut.x, kCut.y, FingerPhase.PRESS, badge = "CUTOFF", alpha = fingerAlpha)
+                    }
+                }
+                caption = if (inHoldPhase) "Hold Shift → K1–K4 become LFO · K5–K8 become Filter" else "Quick-tap Shift (under Sustain) to rotate FM-1 sub-pages"
             }
 
             "kn_arrows" -> {
-                fillTracksAnd4RowMeters(selectedTrackCol = 1)
-                bottomBg[2] = redBtnLit; bottomFg[2] = brightWhite
-                bottomBg[3] = redBtnLit; bottomFg[3] = brightWhite
+                fillTracksAnd2RowMeters(selectedTrackCol = 1)
+                fillScenes(activeIdx = 1, filled = setOf(1, 2, 3, 4), page2 = timeMs >= 2_550L)
+                softBg[0] = brightWhite; softFg[0] = palette.bg
+                if (timeMs < 2_550L && arrowBlinkOn) {
+                    bottomBg[3] = redBtnLit; bottomFg[3] = brightWhite; bottomGlow[3] = redBtnLit
+                } else if (timeMs >= 2_550L && arrowBlinkOn) {
+                    bottomBg[2] = redBtnLit; bottomFg[2] = brightWhite; bottomGlow[2] = redBtnLit
+                }
                 val upTap = timeMs in 850L until 1_450L
                 val rightTap = timeMs in 2_450L until 3_050L
-                val leftTap = timeMs in 3_500L until 4_100L
                 if (upTap) {
                     bottomBg[0] = brightWhite; bottomFg[0] = palette.bg; bottomGlow[0] = brightWhite
                 }
                 if (rightTap) {
                     bottomBg[3] = brightWhite; bottomFg[3] = palette.bg; bottomGlow[3] = brightWhite
                 }
-                if (leftTap) {
-                    bottomBg[2] = brightWhite; bottomFg[2] = palette.bg; bottomGlow[2] = brightWhite
-                }
                 primaryFinger = { m ->
                     val pUp = m.touchPointOf(ApcTarget.Bottom(0))
                     val pRight = m.touchPointOf(ApcTarget.Bottom(3))
-                    val pLeft = m.touchPointOf(ApcTarget.Bottom(2))
                     when {
                         timeMs < 850L -> {
                             val k = easeInOut(timeMs / 850f)
@@ -2420,59 +2613,60 @@ private fun buildFrame(
                             val k = easeInOut((timeMs - 1_450L) / 1_000f)
                             FingerPose(lerp(pUp.x, pRight.x, k), lerp(pUp.y, pRight.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
                         }
-                        rightTap -> FingerPose(pRight.x, pRight.y, FingerPhase.PRESS, tapPulse = (timeMs - 2_450L) / 600f, badge = "NEXT PG", alpha = fingerAlpha)
-                        timeMs < 3_500L -> {
-                            val k = easeInOut((timeMs - 3_050L) / 450f)
-                            FingerPose(lerp(pRight.x, pLeft.x, k), lerp(pRight.y, pLeft.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
-                        }
-                        leftTap -> FingerPose(pLeft.x, pLeft.y, FingerPhase.PRESS, tapPulse = (timeMs - 3_500L) / 600f, badge = "PREV PG", alpha = fingerAlpha)
-                        else -> FingerPose(pLeft.x, pLeft.y, FingerPhase.HOVER, alpha = fingerAlpha)
+                        rightTap -> FingerPose(pRight.x, pRight.y, FingerPhase.PRESS, tapPulse = (timeMs - 2_450L) / 600f, badge = "PAGE ▶", alpha = fingerAlpha)
+                        else -> FingerPose(pRight.x, pRight.y, FingerPhase.HOVER, alpha = fingerAlpha)
                     }
                 }
                 caption = when {
-                    leftTap -> "◀ flips to previous page in the current FM-1 view"
-                    rightTap -> "▶ flips to next page in the current FM-1 view (never opens menus)"
+                    timeMs >= 2_550L -> "◀ / ▶ paginate Scenes, Track Sequencer & Drum Sequencer when available"
                     upTap -> "▲ / ▼ step presets & kits on the selected track"
-                    else -> "Bottom-left arrows: ▲/▼ step presets · ◀/▶ paginate views"
+                    else -> "Bottom-left arrows: ▲/▼ step presets · blinking ◀/▶ paginate"
                 }
             }
 
-            else -> { // kn_shortcuts (Send -> Global, Device -> Arp)
+            else -> { // kn_shortcuts (Pan -> Arp, Send -> Global, Device -> Edit)
                 fillTracksAnd4RowMeters(selectedTrackCol = 1)
-                val sendLit = timeMs in 1_050L until 2_750L
-                val devLit = timeMs >= 2_750L
-                if (sendLit) {
-                    bottomBg[6] = brightWhite; bottomFg[6] = palette.bg; bottomGlow[6] = brightWhite
-                } else {
-                    bottomBg[6] = redBtnLit; bottomFg[6] = brightWhite
-                }
-                if (devLit) {
-                    bottomBg[7] = brightWhite; bottomFg[7] = palette.bg; bottomGlow[7] = brightWhite
-                } else {
-                    bottomBg[7] = redBtnLit; bottomFg[7] = brightWhite
-                }
+                val panLit = timeMs in 800L until 1_900L
+                val sendLit = timeMs in 1_900L until 3_100L
+                val devLit = timeMs >= 3_100L
+                bottomBg[5] = if (panLit) brightWhite else redBtnLit
+                bottomFg[5] = if (panLit) palette.bg else brightWhite
+                if (panLit) bottomGlow[5] = brightWhite
+                bottomBg[6] = if (sendLit) brightWhite else redBtnLit
+                bottomFg[6] = if (sendLit) palette.bg else brightWhite
+                if (sendLit) bottomGlow[6] = brightWhite
+                bottomBg[7] = if (devLit) brightWhite else redBtnLit
+                bottomFg[7] = if (devLit) palette.bg else brightWhite
+                if (devLit) bottomGlow[7] = brightWhite
                 primaryFinger = { m ->
+                    val pPan = m.touchPointOf(ApcTarget.Bottom(5))
                     val pSend = m.touchPointOf(ApcTarget.Bottom(6))
                     val pDev = m.touchPointOf(ApcTarget.Bottom(7))
                     when {
-                        timeMs < 850L -> {
-                            val k = easeInOut(timeMs / 850f)
-                            val p0 = m.touchPointOf(ApcTarget.Pad(4, 6))
-                            FingerPose(lerp(p0.x, pSend.x, k), lerp(p0.y, pSend.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                        timeMs < 800L -> {
+                            val k = easeInOut(timeMs / 800f)
+                            val p0 = m.touchPointOf(ApcTarget.Pad(4, 5))
+                            FingerPose(lerp(p0.x, pPan.x, k), lerp(p0.y, pPan.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
                         }
-                        timeMs < 1_450L -> FingerPose(pSend.x, pSend.y, FingerPhase.PRESS, tapPulse = (timeMs - 850L) / 600f, badge = "GLOBAL", alpha = fingerAlpha)
-                        timeMs < 2_550L -> {
-                            val k = easeInOut((timeMs - 1_650L) / 900f)
+                        timeMs < 1_350L -> FingerPose(pPan.x, pPan.y, FingerPhase.PRESS, tapPulse = (timeMs - 800L) / 550f, badge = "ARP", alpha = fingerAlpha)
+                        timeMs < 1_900L -> {
+                            val k = easeInOut((timeMs - 1_350L) / 550f)
+                            FingerPose(lerp(pPan.x, pSend.x, k), lerp(pPan.y, pSend.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
+                        }
+                        timeMs < 2_500L -> FingerPose(pSend.x, pSend.y, FingerPhase.PRESS, tapPulse = (timeMs - 1_900L) / 600f, badge = "GLOBAL", alpha = fingerAlpha)
+                        timeMs < 3_100L -> {
+                            val k = easeInOut((timeMs - 2_500L) / 600f)
                             FingerPose(lerp(pSend.x, pDev.x, k), lerp(pSend.y, pDev.y, k), FingerPhase.HOVER, alpha = fingerAlpha)
                         }
-                        timeMs < 3_150L -> FingerPose(pDev.x, pDev.y, FingerPhase.PRESS, tapPulse = (timeMs - 2_550L) / 600f, badge = "ARP", alpha = fingerAlpha)
+                        timeMs < 3_700L -> FingerPose(pDev.x, pDev.y, FingerPhase.PRESS, tapPulse = (timeMs - 3_100L) / 600f, badge = "EDIT", alpha = fingerAlpha)
                         else -> FingerPose(pDev.x, pDev.y, FingerPhase.HOVER, alpha = fingerAlpha)
                     }
                 }
                 caption = when {
-                    devLit -> "Device (under T8) jumps straight to FM-1 Arp / Players"
+                    devLit -> "Device (under T8) jumps straight to FM-1 Edit view"
                     sendLit -> "Send (under T7) jumps straight to FM-1 Global pages"
-                    else -> "Quick view shortcuts: Send → Global · Device → Arp"
+                    panLit -> "Pan (under T6) jumps straight to FM-1 Arp / Players"
+                    else -> "View shortcuts: Pan → Arp · Send → Global · Device → Edit"
                 }
             }
         }
@@ -2516,6 +2710,23 @@ private fun buildFrame(
                     playing -> "Playing — Stop All pulses white at FM-1's BPM"
                     else -> "Play ▶/❚❚ and Rec ● sit on the right under K7 & K8"
                 }
+            }
+
+            "tr_rec_hold" -> {
+                fillTracksAnd2RowMeters(selectedTrackCol = 1)
+                fillScenes(activeIdx = 1, filled = setOf(1, 2, 3, 4))
+                softBg[0] = brightWhite; softFg[0] = palette.bg
+                rightBg[4] = redConfirm; rightFg[4] = Color.White; rightGlow[4] = redConfirm
+                holdAnchor = HoldAnchor(ApcTarget.RightCtrl(4), "HOLD ●")
+                knobLabels = listOf("K1 FX1", "K2 FX2", "K3 PAN", "K4 LVL", "K5 CLK", "K6 CNT", "K7 QNT", "K8 MOD")
+                val sweep = (sin(timeMs / 430.0) * 0.35 + 0.50).toFloat()
+                knobValues[5] = sweep
+                knobHighlightMask = 1 shl 5
+                primaryFinger = { m ->
+                    val kCnt = m.touchPointOf(ApcTarget.Knob(5))
+                    FingerPose(kCnt.x, kCnt.y, FingerPhase.PRESS, badge = "COUNT", alpha = fingerAlpha)
+                }
+                caption = "Hold ● or Rec Arm → K5–K8 edit CLICK, COUNT, QUANT & MODE (release won't record)"
             }
 
             "tr_sustain" -> {
@@ -2601,8 +2812,8 @@ private fun buildFrame(
                 caption = when {
                     panicPressed -> "Shift + Stop All sends All-Notes-Off Panic"
                     inPanicPhase -> "Hold Shift (right of Stop All) + tap Stop All for Panic"
-                    stopPressed -> "Stop All stops playback & clears held Sustain notes"
-                    else -> "Tap Stop All Clips at the bottom of the Soft Keys strip"
+                    stopPressed -> "Stop All stops playback, clears sustain & opens Track Sequencer"
+                    else -> "Tap Stop All Clips to stop & enter the 16-step Sequencer"
                 }
             }
         }
